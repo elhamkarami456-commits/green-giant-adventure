@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#10251c">
+<title>ماجراجویی غول سبز و دوستانش</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10251c;font-family:Tahoma,Arial,sans-serif;touch-action:none}
+#game{display:block;width:100vw;height:100dvh;background:#203d2a;touch-action:none}
+#hud{position:fixed;top:env(safe-area-inset-top,8px);left:8px;right:8px;display:flex;justify-content:space-between;align-items:center;color:#fff;pointer-events:none;text-shadow:0 2px 3px #000;font-weight:bold;font-size:14px}
+.pill{background:#10251cbb;border:1px solid #ffffff55;border-radius:20px;padding:7px 11px}
+#controls{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom,0px));left:0;right:0;display:flex;justify-content:space-between;align-items:end;padding:0 14px;pointer-events:none}
+.group{display:flex;gap:10px;pointer-events:auto}
+.ctrl{width:64px;height:64px;border-radius:18px;border:2px solid #ffffffaa;background:#173d2dcc;color:#fff;font-size:27px;font-weight:bold;box-shadow:0 4px 0 #071b12;touch-action:none;user-select:none;-webkit-user-select:none}
+.ctrl:active{transform:translateY(3px);box-shadow:0 1px 0 #071b12;background:#4f8d3c}
+#jump{width:76px;height:76px;border-radius:50%;background:#a75c25eF}
+#overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(#07180dcc,#10251cee);color:white;padding:22px;text-align:center}
+.panel{max-width:440px;width:100%;background:#173d2c;border:2px solid #b9d88b;border-radius:24px;padding:24px 18px;box-shadow:0 12px 40px #0009}
+h1{font-size:25px;margin:0 0 10px;color:#d9f59d}p{line-height:1.9;margin:8px 0 18px}
+#start{border:0;border-radius:14px;background:#f1c15a;color:#35220a;font-weight:bold;font-size:19px;padding:13px 30px}
+.small{font-size:12px;color:#d8e9d1}
+@media (max-height:520px){.ctrl{width:54px;height:54px}.group{gap:7px}#jump{width:64px;height:64px}.panel{padding:12px}h1{font-size:20px}p{margin:5px 0 10px}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud"><span class="pill" id="score">🪙 سکه: ۰</span><span class="pill" id="lives">❤️ جان: ۳</span><span class="pill">مرحله ۱: جنگل جادویی</span></div>
+<div id="controls">
+ <div class="group">
+  <button class="ctrl" id="left" aria-label="چپ">◀</button>
+  <button class="ctrl" id="right" aria-label="راست">▶</button>
+ </div>
+ <div class="group">
+  <button class="ctrl" id="attack" aria-label="ضربه">✦</button>
+  <button class="ctrl" id="jump" aria-label="پرش">⬆</button>
+ </div>
+</div>
+<div id="overlay"><div class="panel">
+<h1>🌳 ماجراجویی غول سبز و دوستانش</h1>
+<p>به جنگل جادویی خوش آمدی!<br>با غول سبز حرکت کن، از روی دشمن‌ها بپر و سکه‌ها را جمع کن تا به درخت جادویی برسی.</p>
+<p class="small">کنترل: دکمه‌های چپ و راست برای حرکت، فلش بالا برای پرش و ✦ برای دفاع.</p>
+<button id="start">شروع بازی</button>
+<p class="small">این نسخه بدون اینترنت هم اجرا می‌شود.</p>
+</div></div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W=0,H=0,dpr=1,playing=false,score=0,lives=3,camera=0,frame=0,won=false;
+const keys={left:false,right:false,jump:false,attack:false};
+const worldW=3200,ground=0.82;
+let player={x:90,y:0,vx:0,vy:0,w:42,h:66,on:false,face:1,inv:0};
+let coins=[],foes=[],particles=[];
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=Math.floor(W*dpr);canvas.height=Math.floor(H*dpr);canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0);player.y= Math.min(player.y||H*ground-66,H*ground-66);}
+addEventListener('resize',resize);resize();
+function reset(){score=0;lives=3;camera=0;frame=0;won=false;player={x:90,y:H*ground-66,vx:0,vy:0,w:42,h:66,on:false,face:1,inv:0};coins=[];foes=[];particles=[];
+ for(let x=360;x<worldW-160;x+=210)coins.push({x,y:H*ground-75-Math.sin(x/90)*22,got:false});
+ for(let x=570;x<worldW-260;x+=430)foes.push({x,y:H*ground-36,alive:true,dir:1,home:x});
+}
+reset();
+function bind(id,k){let el=document.getElementById(id);const down=e=>{e.preventDefault();keys[k]=true};const up=e=>{e.preventDefault();keys[k]=false};el.addEventListener('pointerdown',down);['pointerup','pointercancel','pointerleave'].forEach(ev=>el.addEventListener(ev,up));}
+bind('left','left');bind('right','right');bind('jump','jump');bind('attack','attack');
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')keys.left=true;if(e.key==='ArrowRight'||e.key==='d')keys.right=true;if(e.key===' '||e.key==='ArrowUp'||e.key==='w')keys.jump=true;if(e.key==='x')keys.attack=true});
+addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key==='a')keys.left=false;if(e.key==='ArrowRight'||e.key==='d')keys.right=false;if(e.key===' '||e.key==='ArrowUp'||e.key==='w')keys.jump=false;if(e.key==='x')keys.attack=false});
+document.getElementById('start').onclick=()=>{document.getElementById('overlay').style.display='none';if(!playing){playing=true;reset();requestAnimationFrame(loop)}};
+function roundRect(x,y,w,h,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
+function bg(){
+ const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#83c8b1');sky.addColorStop(.58,'#d7e99b');sky.addColorStop(1,'#426d39');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+ // distant hills
+ for(let i=0;i<5;i++){let x=((i*260-camera*.18)%(W+300))-100;ctx.fillStyle=['#7aa86c','#66965d','#56834d'][i%3];ctx.beginPath();ctx.ellipse(x,H*.67,220,110,0,Math.PI,0);ctx.fill()}
+ // forest trees with parallax
+ for(let i=0;i<13;i++){let x=((i*180-camera*.38)%(W+240))-100;let y=H*.65;ctx.fillStyle='#59452b';ctx.fillRect(x-13,y-110,26,125);ctx.fillStyle=i%2?'#28603c':'#347448';ctx.beginPath();ctx.arc(x,y-130,55,0,Math.PI*2);ctx.arc(x-30,y-105,38,0,Math.PI*2);ctx.arc(x+32,y-105,38,0,Math.PI*2);ctx.fill()}
+}
+function drawTree(x,y){ctx.fillStyle='#634323';ctx.fillRect(x-33,y-175,66,190);ctx.fillStyle='#28653a';ctx.beginPath();ctx.arc(x,y-190,92,0,Math.PI*2);ctx.arc(x-62,y-155,58,0,Math.PI*2);ctx.arc(x+65,y-155,58,0,Math.PI*2);ctx.fill();ctx.fillStyle='#f0c65c';ctx.fillRect(x-10,y-45,20,45);ctx.fillStyle='#3b2415';ctx.fillRect(x-12,y-44,24,44);ctx.fillStyle='#a7e8df';ctx.beginPath();ctx.arc(x-45,y-12,7,0,7);ctx.arc(x+45,y-12,7,0,7);ctx.fill()}
+function drawPlayer(x,y){
+ ctx.save();ctx.translate(x+21,y+5);if(player.face<0)ctx.scale(-1,1);
+ // shadow
+ ctx.fillStyle='#13261966';ctx.beginPath();ctx.ellipse(0,62,28,7,0,0,7);ctx.fill();
+ // legs animated
+ let step=Math.sin(frame*.22)*5*(Math.abs(player.vx)>1?1:0);
+ roundRect(-17,42+step,14,22,6,'#426b2d');roundRect(4,42-step,14,22,6,'#426b2d');
+ // boots
+ roundRect(-20,59+step,20,8,4,'#4b3825');roundRect(2,59-step,20,8,4,'#4b3825');
+ // body
+ roundRect(-20,13,40,36,13,'#4f9d3e');roundRect(-18,20,36,22,10,'#62b94b');
+ // arms
+ roundRect(-29,21,12,29,6,'#4f9d3e');roundRect(17,21,12,29,6,'#4f9d3e');
+ // neck/head/ears
+ roundRect(-14,4,28,16,8,'#58ae45');roundRect(-19,-18,38,31,13,'#64bd4c');
+ ctx.fillStyle='#64bd4c';ctx.beginPath();ctx.ellipse(-18,-10,8,5,-.4,0,7);ctx.ellipse(18,-10,8,5,.4,0,7);ctx.fill();
+ // ears
+ ctx.beginPath();ctx.ellipse(-18,-25,5,12,-.4,0,7);ctx.ellipse(18,-25,5,12,.4,0,7);ctx.fill();
+ // eyes
+ ctx.fillStyle='white';ctx.beginPath();ctx.arc(-7,-8,5,0,7);ctx.arc(7,-8,5,0,7);ctx.fill();ctx.fillStyle='#17251b';ctx.beginPath();ctx.arc(-6,-8,2,0,7);ctx.arc(8,-8,2,0,7);ctx.fill();
+ ctx.fillStyle='#316b2d';ctx.beginPath();ctx.ellipse(0,2,10,5,0,0,7);ctx.fill();
+ // vest belt
+ ctx.fillStyle='#6d4426';ctx.fillRect(-18,39,36,5);ctx.restore();
+}
+function drawDonkey(){let x=player.x-camera-53,y=H*ground-43;ctx.fillStyle='#80664a';ctx.beginPath();ctx.ellipse(x,y,21,13,0,0,7);ctx.fill();ctx.beginPath();ctx.arc(x+17,y-15,11,0,7);ctx.fill();ctx.fillStyle='#80664a';ctx.fillRect(x+11,y-34,5,22);ctx.fillRect(x+20,y-34,5,22);ctx.fillStyle='#ead6a4';ctx.fillRect(x+19,y-17,8,4);ctx.strokeStyle='#493622';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x-9,y+8);ctx.lineTo(x-10,y+23);ctx.moveTo(x+8,y+8);ctx.lineTo(x+10,y+23);ctx.stroke()}
+function drawCoin(c){let x=c.x-camera;if(x<-30||x>W+30||c.got)return;ctx.fillStyle='#ffcf42';ctx.beginPath();ctx.ellipse(x,c.y,10,14,0,0,7);ctx.fill();ctx.strokeStyle='#fff0a2';ctx.lineWidth=3;ctx.stroke()}
+function drawEnemy(e){if(!e.alive)return;let x=e.x-camera,y=e.y;ctx.fillStyle='#d7d0b8';ctx.fillRect(x-10,y-23,20,22);ctx.fillStyle='#292d2c';ctx.fillRect(x-6,y-16,4,4);ctx.fillRect(x+3,y-16,4,4);ctx.strokeStyle='#d7d0b8';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(x-6,y);ctx.lineTo(x-10,y+20);ctx.moveTo(x+6,y);ctx.lineTo(x+10,y+20);ctx.moveTo(x-8,y-7);ctx.lineTo(x-19,y+3);ctx.moveTo(x+8,y-7);ctx.lineTo(x+19,y+3);ctx.stroke();ctx.strokeStyle='#a24b32';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x+17,y+2);ctx.lineTo(x+27,y-13);ctx.stroke()}
+function draw(){
+ bg();let g=H*ground;ctx.fillStyle='#385c2d';ctx.fillRect(0,g,W,H-g);ctx.fillStyle='#6e9a43';ctx.fillRect(0,g,W,9);ctx.fillStyle='#254b27';for(let x=0;x<W;x+=28){ctx.fillRect(x,g+16,18,3)}
+ // scattered stones
+ for(let i=0;i<16;i++){let x=((i*150-camera*.9)%(W+60))-20;ctx.fillStyle='#87916c';ctx.beginPath();ctx.ellipse(x,g+18,8,4,0,0,7);ctx.fill()}
+ drawTree(worldW-120-camera,g);
+ coins.forEach(drawCoin);foes.forEach(drawEnemy);
+ drawDonkey();drawPlayer(player.x-camera,player.y);
+ if(player.inv>0&&Math.floor(frame/5)%2===0){} 
+ // finish flag
+ let fx=worldW-camera-60;if(fx>-30&&fx<W+30){ctx.fillStyle='#49351e';ctx.fillRect(fx,g-100,6,100);ctx.fillStyle='#e7d35c';ctx.beginPath();ctx.moveTo(fx+6,g-98);ctx.lineTo(fx+55,g-82);ctx.lineTo(fx+6,g-65);ctx.fill()}
+}
+function update(){
+ frame++;let g=H*ground-player.h;
+ if(keys.left){player.vx-=.55;player.face=-1}if(keys.right){player.vx+=.55;player.face=1}
+ player.vx*=.82;player.vx=Math.max(-4.4,Math.min(4.4,player.vx));
+ if(keys.jump&&player.on){player.vy=-12.5;player.on=false}
+ player.vy+=.58;player.y+=player.vy;player.x+=player.vx;
+ if(player.y>=g){player.y=g;player.vy=0;player.on=true}
+ player.x=Math.max(15,Math.min(worldW-35,player.x));
+ if(player.inv>0)player.inv--;
+ coins.forEach(c=>{if(!c.got&&Math.abs(c.x-(player.x+20))<27&&Math.abs(c.y-(player.y+30))<48){c.got=true;score++;document.getElementById('score').textContent='🪙 سکه: '+score}});
+ foes.forEach(e=>{if(!e.alive)return;e.x+=e.dir*.7;if(Math.abs(e.x-e.home)>38)e.dir*=-1;
+ let dx=Math.abs((player.x+20)-e.x),dy=Math.abs((player.y+45)-(e.y-8));
+ if(dx<32&&dy<43){if(player.vy>2&&player.y+player.h<e.y+12){e.alive=false;player.vy=-8;score+=2;document.getElementById('score').textContent='🪙 سکه: '+score}else if(player.inv===0){lives--;player.inv=75;player.vx=player.x<e.x?-5:5;player.vy=-6;document.getElementById('lives').textContent='❤️ جان: '+lives;if(lives<=0)end(false)}}
+ if(keys.attack&&dx<65&&dy<55)e.alive=false;
+ });
+ camera=Math.max(0,Math.min(worldW-W,player.x-W*.38));
+ if(player.x>=worldW-100)end(true);
+}
+function end(win){playing=false;won=win;document.querySelector('#overlay h1').textContent=win?'🏆 آفرین! جنگل نجات پیدا کرد':'🌿 دوباره تلاش کن!';document.querySelector('#overlay p').innerHTML=win?'تو به درخت جادویی رسیدی!<br>امتیاز نهایی: '+score:'جان‌ها تمام شد.<br>امتیاز تو: '+score;document.getElementById('start').textContent='بازی دوباره';document.getElementById('overlay').style.display='flex'}
+function loop(){if(!playing)return;update();draw();requestAnimationFrame(loop)}
+// prevent browser scrolling / zoom gestures while using controls
+document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+draw();
+})();
+</script>
+</body></html>
