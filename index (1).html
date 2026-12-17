@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ماجراجویی غول سبز و دوستانش - نسخه سه‌بعدی</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101b22;font-family:Tahoma,Arial,sans-serif;touch-action:none}
+#game{position:fixed;inset:0;overflow:hidden;background:#172b27}
+canvas{display:block;width:100%;height:100%}
+#hud{position:absolute;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;color:#fff;font-weight:bold;text-shadow:1px 2px 3px #14231b;pointer-events:none;font-size:clamp(12px,2.1vw,18px)}
+.pill{background:#10251dbb;border:1px solid #d5e9ba88;border-radius:20px;padding:8px 13px}
+#controls{position:absolute;bottom:max(12px,env(safe-area-inset-bottom));left:12px;right:12px;display:flex;justify-content:space-between;align-items:end;pointer-events:none}
+.group{display:flex;gap:10px}
+.ctrl{pointer-events:auto;border:2px solid #ffffff99;border-radius:18px;background:#16372dcc;color:#fff;width:clamp(52px,9vw,76px);height:clamp(52px,9vw,76px);font-size:26px;font-weight:bold;touch-action:none;user-select:none}
+#jump{background:#a64e35e8;width:clamp(66px,11vw,90px);height:clamp(66px,11vw,90px)}
+#overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:18px;background:#081713a8;color:white;text-align:center}
+.panel{max-width:560px;background:#17352c;border:2px solid #d6bd65;border-radius:20px;padding:20px;box-shadow:0 10px 35px #0008}
+h1{font-size:clamp(21px,4vw,36px);color:#ffe28a;margin:0 0 10px}p{line-height:1.9;margin:8px 0 15px}
+button.start{border:0;border-radius:13px;padding:12px 25px;background:#f3ce61;color:#23372b;font-size:17px;font-weight:bold}
+
+
+</style>
+</head>
+<body>
+<div id="game">
+<div id="hud"><span class="pill" id="stage">جنگل اسرارآمیز</span><span class="pill" id="coins">🪙 ۰</span><span class="pill" id="hearts">❤️❤️❤️</span></div>
+<div id="controls">
+ <div class="group"><button class="ctrl" id="left">◀</button><button class="ctrl" id="right">▶</button></div>
+ <button class="ctrl" id="jump">⬆ پرش</button>
+</div>
+<div id="overlay"><div class="panel"><h1>ماجراجویی غول سبز و دوستانش</h1><p>وارد جنگل اسرارآمیز شو! غول سبز را حرکت بده، از روی نگهبان‌ها بپر، سکه‌ها را جمع کن و به درخت جادویی برس.</p><p>حرکت با دکمه‌های چپ و راست • پرش با دکمه قرمز</p><button class="start" id="start">شروع ماجراجویی</button></div></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(()=> {
+if(!window.THREE){document.querySelector('.panel').innerHTML='<h1>اتصال اینترنت لازم است</h1><p>برای بارگذاری موتور سه‌بعدی، اینترنت گوشی را روشن کن و صفحه را دوباره باز کن.</p>';return;}
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bd3d0);scene.fog=new THREE.Fog(0x9bd3d0,32,105);
+const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,180);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.getElementById('game').prepend(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xdff7ff,0x40502b,1.25));
+const sun=new THREE.DirectionalLight(0xffedc2,1.55);sun.position.set(-12,24,16);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const mat=(color,rough=.9)=>new THREE.MeshStandardMaterial({color,roughness:rough});
+const green=mat(0x54a849),green2=mat(0x367b39),brown=mat(0x79502e),bark=mat(0x54351f),leaf=mat(0x286b42),leaf2=mat(0x3e8b4e),gold=mat(0xffd34d,.45),bone=mat(0xe4ddbd),dark=mat(0x292a27),purple=mat(0x9b55b3),cloth=mat(0x865637);
+const boxGeo=new THREE.BoxGeometry(1,1,1),sphereGeo=new THREE.SphereGeometry(1,16,12),cylGeo=new THREE.CylinderGeometry(.5,.5,1,10);
+function mesh(geo,material,x,y,z,sx=1,sy=1,sz=1,parent=scene){let o=new THREE.Mesh(geo,material);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+function cube(x,y,z,sx,sy,sz,m,parent=scene){return mesh(boxGeo,m,x,y,z,sx,sy,sz,parent)}
+function ball(x,y,z,sx,sy,sz,m,parent=scene){return mesh(sphereGeo,m,x,y,z,sx,sy,sz,parent)}
+function tree(x,z,scale=1,big=false){
+ const g=new THREE.Group();scene.add(g);g.position.set(x,0,z);g.scale.setScalar(scale);
+ mesh(cylGeo,bark,0,2.4,0, big?1.5:.65,5,big?1.5:.65,g);
+ for(let i=0;i<(big?7:4);i++){let a=i*Math.PI*2/(big?7:4);mesh(cylGeo,bark,Math.cos(a)*.5,3.8,Math.sin(a)*.5,.28,2,.28,g).rotation.z=Math.cos(a)*-.6;}
+ for(let i=0;i<(big?13:7);i++){let a=i*2.4;ball(Math.cos(a)*(big?2.1:1.15),4.4+(i%3)*.45,Math.sin(a)*(big?2.1:1.15),big?1.35:.95,big?1.1:.8,big?1.3:.9,i%2?leaf:leaf2,g);}
+ if(big){
+   cube(0,2.7,.79,1.35,1.25,.12,brown,g);cube(0,2.7,.87,.9,.82,.08,bark,g);
+   cube(-.35,3.25,.95,.18,.18,.06,gold,g);cube(.35,3.25,.95,.18,.18,.06,gold,g);
+   // little treehouse
+   cube(.1,6.1,0,2.4,1.6,2.1,brown,g);let roof=mesh(new THREE.ConeGeometry(1.8,.9,4),bark,.1,7.3,0,1,1,1,g);roof.rotation.y=Math.PI/4;
+ }
+}
+const floor=cube(0,-.55,0,150,1,18,mat(0x477b3d));floor.receiveShadow=true;
+for(let i=0;i<38;i++){let x=-12+i*4.3;tree(x,(i%2? -7.3:7.3),.65+(i%3)*.13,false);}
+tree(48,-1,1.8,true);
+for(let i=0;i<20;i++){let x=4+i*2.25;let rock=ball(x,-.1,(i%2)*2.8-1.4,.4,.18,.35,mat(i%2?0x687d53:0x9c9b69));}
+const player=new THREE.Group();scene.add(player);player.position.set(0,0,0);
+const body=ball(0,1.55,0,.62,.78,.48,green,player);
+ball(0,2.55,0,.58,.58,.52,green,player);
+ball(-.54,2.55,0,.19,.12,.17,green,player);ball(.54,2.55,0,.19,.12,.17,green,player);
+ball(-.22,2.65,.45,.13,.16,.09,mat(0xffffff),player);ball(.22,2.65,.45,.13,.16,.09,mat(0xffffff),player);
+ball(-.2,2.65,.53,.055,.08,.04,dark,player);ball(.2,2.65,.53,.055,.08,.04,dark,player);
+ball(0,2.35,.49,.25,.13,.13,mat(0x387b3a),player);
+cube(0,1.18,.03,.95,.35,.55,cloth,player);
+const legs=[];for(let s of [-1,1]){legs.push(mesh(cylGeo,green2,s*.25,.48,0,.22,.85,.22,player));ball(s*.25,.12,.15,.3,.16,.42,dark,player)}
+const arms=[];for(let s of [-1,1]){let a=mesh(cylGeo,green,s*.68,1.55,0,.22,.85,.22,player);a.rotation.z=s*.45;arms.push(a)}
+// donkey companion
+const donkey=new THREE.Group();scene.add(donkey);
+cube(-1.6,1.05,0,1.15,.62,.48,mat(0x987044),donkey);cube(-1.15,1.65,.03,.38,.9,.38,mat(0x987044),donkey);ball(-1.15,2.08,.04,.42,.42,.38,mat(0x987044),donkey);
+for(let x of [-1.34,-.98]){let ear=mesh(cylGeo,mat(0x67452e),x,2.48,.02,.12,.7,.12,donkey);ear.rotation.z=x<-1.1?-.2:.2;}
+ball(-.99,2.14,.36,.06,.07,.04,dark,donkey);
+for(let x of [-1.95,-1.3])cube(x,.48,0,.16,.65,.17,mat(0x61452f),donkey);
+donkey.scale.setScalar(.68);
+const coins=[];for(let i=0;i<38;i++){let c=mesh(new THREE.TorusGeometry(.34,.11,8,16),gold,5+i*2.35,1.8+(i%3)*.5,(i%2)*1.3-.65);c.rotation.y=Math.PI/2;coins.push({obj:c,taken:false});}
+const enemies=[];for(let i=0;i<9;i++){let e=new THREE.Group();scene.add(e);let x=13+i*8.2;e.position.set(x,0,(i%2)*1.5-1.2);
+ ball(0,1.25,0,.25,.34,.2,bone,e);ball(0,1.8,0,.3,.3,.25,bone,e);ball(-.12,1.85,.22,.055,.07,.04,dark,e);ball(.12,1.85,.22,.055,.07,.04,dark,e);
+ for(let s of [-1,1]){let arm=mesh(cylGeo,bone,s*.34,1.3,0,.08,.65,.08,e);arm.rotation.z=s*.5;mesh(cylGeo,bone,s*.13,.68,0,.09,.65,.09,e);}
+ let sword=cube(.55,1.2,.12,.1,.9,.08,mat(0x9da9ad),e);sword.rotation.z=-.35;
+ enemies.push({obj:e,baseX:x,alive:true});
+}
+const finish=mesh(new THREE.TorusGeometry(1.2,.22,12,24),purple,55,2,0);finish.rotation.y=Math.PI/2;
+const dragon=new THREE.Group();scene.add(dragon);dragon.position.set(58,0,0);
+ball(0,1.6,0,.9,.55,.5,purple,dragon);ball(.72,2.1,.02,.45,.42,.4,purple,dragon);ball(.98,2.15,.3,.09,.09,.07,gold,dragon);
+for(let s of [-1,1]){let wing=mesh(new THREE.ConeGeometry(.8,1.2,3),mat(0xd48be0),s*.1,2.1,-.65,1,1,.25,dragon);wing.rotation.z=s*.7;cube(s*.5,.9,0,.18,.6,.18,purple,dragon);}
+let score=0,life=3,velocity=0,vy=0,onGround=true,active=false,inv=0,clock=new THREE.Clock();
+const keys={left:false,right:false,jump:false};
+function bind(id,k){let el=document.getElementById(id);let dn=e=>{e.preventDefault();keys[k]=true},up=e=>{e.preventDefault();keys[k]=false};el.addEventListener('pointerdown',dn);['pointerup','pointercancel','pointerleave'].forEach(ev=>el.addEventListener(ev,up));}
+bind('left','left');bind('right','right');bind('jump','jump');
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')keys.left=true;if(e.key==='ArrowRight'||e.key==='d')keys.right=true;if(e.key===' '||e.key==='ArrowUp')keys.jump=true});
+addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key==='a')keys.left=false;if(e.key==='ArrowRight'||e.key==='d')keys.right=false;if(e.key===' '||e.key==='ArrowUp')keys.jump=false});
+function reset(){score=0;life=3;velocity=0;vy=0;player.position.set(0,0,0);coins.forEach(c=>{c.taken=false;c.obj.visible=true});enemies.forEach(e=>{e.alive=true;e.obj.visible=true});document.getElementById('coins').textContent='🪙 ۰';document.getElementById('hearts').textContent='❤️❤️❤️';document.getElementById('overlay').style.display='none';active=true;}
+document.getElementById('start').onclick=reset;
+function finishGame(win){active=false;document.querySelector('.panel').innerHTML='<h1>'+(win?'پیروز شدی! 🐉':'دوباره تلاش کن!')+'</h1><p>'+(win?'به درخت جادویی رسیدی و اژدها را پیدا کردی.':'نگهبان‌های جنگل جلو راهت را گرفتند. یک بار دیگر امتحان کن!')+'<br>سکه‌های تو: '+score+'</p><button class="start" id="again">بازی دوباره</button>';document.getElementById('overlay').style.display='flex';document.getElementById('again').onclick=reset;}
+function tick(dt){
+ if(active){
+  let dir=(keys.right?1:0)-(keys.left?1:0);velocity+=(dir*22*dt);velocity*=Math.pow(.08,dt);velocity=THREE.MathUtils.clamp(velocity,-8,8);
+  player.position.x+=velocity*dt;player.position.x=THREE.MathUtils.clamp(player.position.x,0,58);
+  if(keys.jump&&onGround){vy=9.8;onGround=false;}vy-=23*dt;player.position.y+=vy*dt;if(player.position.y<=0){player.position.y=0;vy=0;onGround=true;}
+  let moving=Math.abs(velocity)>.3;legs.forEach((l,i)=>{l.rotation.z=moving?Math.sin(performance.now()*.012+i*Math.PI)*.55:0});arms.forEach((a,i)=>{a.rotation.z=(i===0?-.45:.45)+(moving?Math.sin(performance.now()*.012+i*Math.PI)*.3:0)});
+  donkey.position.set(player.position.x+1.8,0,0);
+  coins.forEach(c=>{if(!c.taken&&c.obj.position.distanceTo(new THREE.Vector3(player.position.x,player.position.y+1.4,0))<1.3){c.taken=true;c.obj.visible=false;score++;document.getElementById('coins').textContent='🪙 '+score;}c.obj.rotation.z+=dt*1.6;});
+  enemies.forEach(e=>{if(!e.alive)return;e.obj.position.x=e.baseX+Math.sin(performance.now()*.001+e.baseX)*.7;if(Math.abs(e.obj.position.x-player.position.x)<.85&&player.position.y<.5&&inv<=0){life--;inv=1.3;velocity=player.position.x<e.obj.position.x?-5:5;document.getElementById('hearts').textContent='❤️'.repeat(Math.max(0,life));if(life<=0)finishGame(false);}});
+  if(inv>0)inv-=dt;
+  if(player.position.x>54)finishGame(true);
+ }
+ const px=player.position.x;
+ camera.position.lerp(new THREE.Vector3(px-6,7.3,13),.055);camera.lookAt(px+3,1.8,0);
+ const t=performance.now()*.001;dragon.position.y=Math.sin(t*2)*.15;finish.rotation.z+=dt*.4;
+ renderer.render(scene,camera);
+}
+function animate(){requestAnimationFrame(animate);tick(Math.min(clock.getDelta(),.04));}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+})();
+</script>
+</body></html>
